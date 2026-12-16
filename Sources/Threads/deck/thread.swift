@@ -10,17 +10,21 @@ public extension Deck {
         public var title: Title
         public var hue: Hue
         public var role: Role
+        /// People besides the deck's members who see this thread's cards.
+        public var shares: [Share]
 
         public init(
             id: Identifier,
             title: Title,
             hue: Hue,
-            role: Role
+            role: Role,
+            shares: [Share] = []
         ) {
             self.id = id
             self.title = title
             self.hue = hue
             self.role = role
+            self.shares = shares
         }
 
         public var isMain: Bool {

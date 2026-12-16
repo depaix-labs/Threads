@@ -98,26 +98,6 @@ public struct Deck: CodableInvariant, Sendable, Hashable {
         }
     }
 
-    public enum Access: Sendable, Hashable {
-        case owner
-        case editor
-        case viewer
-    }
-
-    /// What `person` may do here, or `nil` when the deck isn't theirs to see.
-    public func access(
-        for person: Person
-    ) -> Access? {
-        if person == owner {
-            return .owner
-        }
-        switch members.first(where: { $0.person == person })?.role {
-        case .editor: return .editor
-        case .viewer: return .viewer
-        case nil: return nil
-        }
-    }
-
     public func thread(
         _ id: Thread.Identifier
     ) -> Thread? {
@@ -153,6 +133,8 @@ public struct Deck: CodableInvariant, Sendable, Hashable {
                 throw .duplicateMember(member.person)
             }
         }
+
+        try validate(raw.threads.map(\.shares) + raw.cards.map(\.shares), owner: raw.owner)
 
         let mains = raw.threads.filter(\.isMain)
         guard mains.count == 1, let main = mains.first else {
@@ -215,9 +197,29 @@ public struct Deck: CodableInvariant, Sendable, Hashable {
         return main
     }
 
+    /// Shares go to people besides the owner, each once per thread or card.
+    private static func validate(
+        _ lists: [[Share]],
+        owner: Person
+    ) throws(Deck.Error) {
+        for shares in lists {
+            var people: Set<Person> = []
+            for share in shares {
+                guard share.person != owner else {
+                    throw .ownerListed
+                }
+                guard people.insert(share.person).inserted else {
+                    throw .duplicateMember(share.person)
+                }
+            }
+        }
+    }
+
     public enum Error: Swift.Error, Sendable, Hashable {
         case version(Int)
+        /// The owner is also listed as a member or in a share.
         case ownerListed
+        /// Someone listed twice as a member, or twice in one share list.
         case duplicateMember(Person)
         case mainThreads(Int)
         case duplicate(UUID)

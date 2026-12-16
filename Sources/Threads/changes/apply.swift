@@ -3,17 +3,19 @@ import Primitives
 
 public extension Deck {
     /// Applies `changes` in order as `person` at `date`, all or nothing.
-    /// The result is checked as a whole deck, so a batch can pass through
-    /// states that wouldn't stand alone (a side thread before its cards).
+    /// Each change is checked against what it touches (the deck, a thread,
+    /// a card or an item) on the deck as it stands before it. The result is
+    /// checked as a whole deck, so a batch can pass through states that
+    /// wouldn't stand alone (a side thread before its cards).
     func apply(
         _ changes: [Change],
         by person: Person,
         at date: Date
     ) throws(Refusal) -> Outcome {
-        guard let access = access(for: person), access != .viewer else {
+        guard visibility(for: person) != nil else {
             throw .denied(person)
         }
-        var editing = Editing(raw: raw, stamp: Stamp(at: date, by: person), access: access)
+        var editing = Editing(raw: raw, stamp: Stamp(at: date, by: person))
         for change in changes {
             try editing.apply(change)
         }
@@ -45,14 +47,18 @@ public extension Deck {
 struct Editing {
     var raw: Deck.Raw
     let stamp: Stamp
-    let access: Deck.Access
     var moves: [Deck.Move] = []
+
+    var person: Person {
+        stamp.by
+    }
 
     typealias Node = Tree<Deck.Item>.Node
 
     mutating func apply(
         _ change: Deck.Change
     ) throws(Deck.Refusal) {
+        try authorize(change)
         switch change {
         case .retitle(let title):
             raw.title = title
@@ -106,6 +112,8 @@ struct Editing {
             try self.item(item) { $0.value.check = $0.value.check ?? stamp }
         case .uncheckItem(let item):
             try self.item(item) { $0.value.check = nil }
+        case .assignItem(let item, let person):
+            try self.item(item) { $0.value.assignee = person }
 
         case .addSide(let thread, let title, let hue, let branchesFrom, let mergesInto):
             try unused(thread.rawValue)
@@ -126,20 +134,126 @@ struct Editing {
             try detach(reference, from: target)
 
         case .addMember(let person, let role):
-            try owner()
             guard person != raw.owner, !raw.members.contains(where: { $0.person == person }) else {
                 throw .memberTaken(person)
             }
             raw.members.append(Deck.Member(person: person, role: role))
         case .setRole(let person, let role):
-            try owner()
             let at = try member(person)
             raw.members[at].role = role
         case .removeMember(let person):
-            try owner()
             let at = try member(person)
             raw.members.remove(at: at)
+
+        case .shareThread(let thread, let person, let role):
+            try sharable(person)
+            let at = try index(of: thread)
+            Self.share(&raw.threads[at].shares, person, role)
+        case .unshareThread(let thread, let person):
+            let at = try index(of: thread)
+            try Self.unshare(&raw.threads[at].shares, person)
+        case .shareCard(let card, let person, let role):
+            try sharable(person)
+            let at = try index(of: card)
+            Self.share(&raw.cards[at].shares, person, role)
+        case .unshareCard(let card, let person):
+            let at = try index(of: card)
+            try Self.unshare(&raw.cards[at].shares, person)
         }
+    }
+
+    // MARK: access
+
+    /// Whether `person` may make `change`, on the deck as it stands.
+    /// Members and shares are the owner's; the order and the threads need a
+    /// deck role; a card's content needs an editor's access to that card
+    /// (deck, its thread, or the card itself); a check, also the item's
+    /// assignee.
+    func authorize(
+        _ change: Deck.Change
+    ) throws(Deck.Refusal) {
+        switch change {
+        case .addMember, .setRole, .removeMember, .shareThread, .unshareThread, .shareCard, .unshareCard:
+            try owner()
+        case .retitle, .removeCard, .moveCard, .makeNext, .addSide, .retitleThread, .recolorThread, .mergeSide:
+            try edits(raw.access(for: person))
+        case .addCard(_, let thread, _, _):
+            _ = try index(of: thread)
+            try edits(raw.access(for: person, to: thread))
+        case .retitleCard(let card, _), .describeCard(let card, _), .scheduleCard(let card, _),
+             .closeCard(let card), .reopenCard(let card), .addSubject(_, let card, _):
+            try edits(card)
+        case .retitleSubject(let subject, _), .removeSubject(let subject), .addItem(_, let subject, _, _, _):
+            let (c, _) = try locate(subject)
+            try edits(raw.cards[c].id)
+        case .retitleItem(let item, _), .hintItem(let item, _), .removeItem(let item), .assignItem(let item, _):
+            try edits(card(of: item))
+        case .checkItem(let item), .uncheckItem(let item):
+            _ = try card(of: item)
+            guard let access = raw.access(for: person, to: item), access.edits || access == .assignee else {
+                throw .denied(person)
+            }
+        case .attach(_, let target), .detach(_, let target):
+            switch target {
+            case .card(let card): try edits(card)
+            case .item(let item): try edits(card(of: item))
+            }
+        }
+    }
+
+    func edits(
+        _ card: Deck.Card.Identifier
+    ) throws(Deck.Refusal) {
+        _ = try index(of: card)
+        try edits(raw.access(for: person, to: card))
+    }
+
+    func edits(
+        _ access: Deck.Access?
+    ) throws(Deck.Refusal) {
+        guard access?.edits == true else {
+            throw .denied(person)
+        }
+    }
+
+    func card(
+        of item: Deck.Item.Identifier
+    ) throws(Deck.Refusal) -> Deck.Card.Identifier {
+        guard let found = locate(item: item) else {
+            throw .unknownItem(item)
+        }
+        return raw.cards[found.0].id
+    }
+
+    /// Shares go to people outside the owner.
+    func sharable(
+        _ person: Person
+    ) throws(Deck.Refusal) {
+        guard person != raw.owner else {
+            throw .memberTaken(person)
+        }
+    }
+
+    static func share(
+        _ shares: inout [Deck.Share],
+        _ person: Person,
+        _ role: Deck.Member.Role
+    ) {
+        if let at = shares.firstIndex(where: { $0.person == person }) {
+            shares[at].role = role
+        } else {
+            shares.append(Deck.Share(person: person, role: role))
+        }
+    }
+
+    static func unshare(
+        _ shares: inout [Deck.Share],
+        _ person: Person
+    ) throws(Deck.Refusal) {
+        guard let at = shares.firstIndex(where: { $0.person == person }) else {
+            throw .unknownShare(person)
+        }
+        shares.remove(at: at)
     }
 
     // MARK: cards
@@ -379,7 +493,7 @@ struct Editing {
     // MARK: lookups
 
     func owner() throws(Deck.Refusal) {
-        guard access == .owner else {
+        guard raw.access(for: person) == .owner else {
             throw .ownerOnly
         }
     }

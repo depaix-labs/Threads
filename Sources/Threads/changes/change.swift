@@ -32,6 +32,8 @@ public extension Deck {
         case removeItem(item: Item.Identifier)
         case checkItem(item: Item.Identifier)
         case uncheckItem(item: Item.Identifier)
+        /// Who does it, or nobody.
+        case assignItem(item: Item.Identifier, person: Person?)
 
         case addSide(thread: Thread.Identifier, title: Title, hue: Hue, branchesFrom: Card.Identifier?, mergesInto: Card.Identifier?)
         case retitleThread(thread: Thread.Identifier, title: Title)
@@ -45,6 +47,12 @@ public extension Deck {
         case addMember(person: Person, role: Member.Role)
         case setRole(person: Person, role: Member.Role)
         case removeMember(person: Person)
+
+        /// Adds the share, or changes its role.
+        case shareThread(thread: Thread.Identifier, person: Person, role: Member.Role)
+        case unshareThread(thread: Thread.Identifier, person: Person)
+        case shareCard(card: Card.Identifier, person: Person, role: Member.Role)
+        case unshareCard(card: Card.Identifier, person: Person)
     }
 
     enum Direction: String, Sendable, Codable, Hashable {
@@ -102,15 +110,16 @@ public extension Deck {
 
     /// Why a batch was not applied. A batch applies whole or not at all.
     enum Refusal: Swift.Error, Sendable, Hashable {
-        /// Not a member, or only a viewer.
+        /// No access that covers the change (only viewing, or none).
         case denied(Person)
-        /// Only the owner manages members.
+        /// Only the owner manages members and shares.
         case ownerOnly
         case unknownCard(Card.Identifier)
         case unknownThread(Thread.Identifier)
         case unknownSubject(Subject.Identifier)
         case unknownItem(Item.Identifier)
         case unknownMember(Person)
+        case unknownShare(Person)
         case unknownReference(Reference)
         /// An identifier the deck already uses.
         case taken(UUID)

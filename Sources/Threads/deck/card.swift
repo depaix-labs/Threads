@@ -16,6 +16,8 @@ public extension Deck {
         public var closed: Stamp?
         public var subjects: [Subject]
         public var references: [Reference]
+        /// People besides the deck's members who see this card.
+        public var shares: [Share]
 
         public init(
             id: Identifier,
@@ -26,7 +28,8 @@ public extension Deck {
             due: Due? = nil,
             closed: Stamp? = nil,
             subjects: [Subject] = [],
-            references: [Reference] = []
+            references: [Reference] = [],
+            shares: [Share] = []
         ) {
             self.id = id
             self.thread = thread
@@ -37,6 +40,7 @@ public extension Deck {
             self.closed = closed
             self.subjects = subjects
             self.references = references
+            self.shares = shares
         }
 
         public struct Identifier: UUIDIdentifier {
@@ -105,19 +109,24 @@ public extension Deck {
         public var hint: Note?
         public var check: Stamp?
         public var reference: Reference?
+        /// Who does it. They may check it, and see it (with its card) among
+        /// their items, even without any other access to the deck.
+        public var assignee: Person?
 
         public init(
             id: Identifier,
             title: Title,
             hint: Note? = nil,
             check: Stamp? = nil,
-            reference: Reference? = nil
+            reference: Reference? = nil,
+            assignee: Person? = nil
         ) {
             self.id = id
             self.title = title
             self.hint = hint
             self.check = check
             self.reference = reference
+            self.assignee = assignee
         }
 
         public struct Identifier: UUIDIdentifier {

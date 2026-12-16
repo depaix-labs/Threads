@@ -19,6 +19,7 @@ enum ThreadsFlows: TestFlowRegistry {
             moveFlow,
             itemFlow,
             accessFlow,
+            shareFlow,
             writeFlow,
             errorFlow,
         ]

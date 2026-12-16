@@ -14,6 +14,8 @@ public extension Deck {
         public let items: Rows<ItemRow, Item.Identifier>
         /// A card's references, as a set: a changed one is a delete and an insert.
         public let references: Rows<ReferenceRow, ReferenceRow>
+        public let threadShares: Rows<ShareRow<Thread.Identifier>, ShareRow<Thread.Identifier>.Key>
+        public let cardShares: Rows<ShareRow<Card.Identifier>, ShareRow<Card.Identifier>.Key>
         public let moves: [Move]
 
         /// The deck's own row. Always written: its version moves on.
@@ -62,11 +64,28 @@ public extension Deck {
             public let hint: Note?
             public let check: Stamp?
             public let reference: Reference?
+            public let assignee: Person?
         }
 
         public struct ReferenceRow: Sendable, Hashable {
             public let card: Card.Identifier
             public let reference: Reference
+        }
+
+        /// A thread or card shared with someone.
+        public struct ShareRow<Target: Sendable & Hashable>: Sendable, Hashable {
+            public let target: Target
+            public let person: Person
+            public let role: Member.Role
+
+            public var key: Key {
+                Key(target: target, person: person)
+            }
+
+            public struct Key: Sendable, Hashable {
+                public let target: Target
+                public let person: Person
+            }
         }
 
         /// Everything of `next` that differs from `previous`; with no
@@ -85,6 +104,8 @@ public extension Deck {
             self.subjects = Self.diff(before.subjects, after.subjects, key: \.id)
             self.items = Self.diff(before.items, after.items, key: \.id)
             self.references = Self.diff(before.references, after.references, key: { $0 })
+            self.threadShares = Self.diff(before.threadShares, after.threadShares, key: \.key)
+            self.cardShares = Self.diff(before.cardShares, after.cardShares, key: \.key)
             self.moves = moves
         }
 
@@ -95,13 +116,19 @@ public extension Deck {
             var subjects: [SubjectRow] = []
             var items: [ItemRow] = []
             var references: [ReferenceRow] = []
+            var threadShares: [ShareRow<Thread.Identifier>] = []
+            var cardShares: [ShareRow<Card.Identifier>] = []
         }
 
         static func rows(
             _ deck: Deck
         ) -> Flat {
             var flat = Flat(members: deck.members, threads: deck.threads)
+            for thread in deck.threads {
+                flat.threadShares += thread.shares.map { ShareRow(target: thread.id, person: $0.person, role: $0.role) }
+            }
             for card in deck.cards {
+                flat.cardShares += card.shares.map { ShareRow(target: card.id, person: $0.person, role: $0.role) }
                 flat.cards.append(CardRow(id: card.id, thread: card.thread, rank: card.rank, title: card.title, summary: card.summary, due: card.due, closed: card.closed))
                 flat.references += card.references.map { ReferenceRow(card: card.id, reference: $0) }
                 for (position, subject) in card.subjects.enumerated() {
@@ -119,7 +146,7 @@ public extension Deck {
         ) -> [ItemRow] {
             nodes.enumerated().flatMap { position, node in
                 let item = node.value
-                let row = ItemRow(id: item.id, subject: subject, parent: parent, position: position, title: item.title, hint: item.hint, check: item.check, reference: item.reference)
+                let row = ItemRow(id: item.id, subject: subject, parent: parent, position: position, title: item.title, hint: item.hint, check: item.check, reference: item.reference, assignee: item.assignee)
                 return [row] + items(node.children, subject: subject, parent: item.id)
             }
         }

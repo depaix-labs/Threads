@@ -240,6 +240,7 @@ extension Deck.Refusal: SemanticError, ErrorNamespaced, ErrorDispositionProvidin
         case .unknownSubject: return "unknown_subject"
         case .unknownItem: return "unknown_item"
         case .unknownMember: return "unknown_member"
+        case .unknownShare: return "unknown_share"
         case .unknownReference: return "unknown_reference"
         case .taken: return "taken"
         case .memberTaken: return "member_taken"
@@ -271,13 +272,14 @@ extension Deck.Refusal: SemanticError, ErrorNamespaced, ErrorDispositionProvidin
 
     private var reason: String? {
         switch self {
-        case .denied(let person): return "\(person) may not change this deck."
-        case .ownerOnly: return "Only the deck's owner manages its members."
+        case .denied(let person): return "\(person) has no access that covers this change."
+        case .ownerOnly: return "Only the deck's owner manages its members and shares."
         case .unknownCard(let card): return "Card \(card) isn't in the deck."
         case .unknownThread(let thread): return "Thread \(thread) isn't in the deck."
         case .unknownSubject(let subject): return "Subject \(subject) isn't in the deck."
         case .unknownItem(let item): return "Item \(item) isn't in the deck."
         case .unknownMember(let person): return "\(person) isn't a member."
+        case .unknownShare(let person): return "Nothing there is shared with \(person)."
         case .unknownReference: return "That reference isn't attached there."
         case .taken(let id): return "\(id) is already used in the deck."
         case .memberTaken(let person): return "\(person) is already the owner or a member."

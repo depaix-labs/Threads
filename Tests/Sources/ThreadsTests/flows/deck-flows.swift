@@ -4,8 +4,8 @@ import TestFlows
 import Threads
 
 extension ThreadsFlows {
-    static var validationFlow: TestFlow {
-        TestFlow("deck-is-checked-as-a-whole", tags: ["deck", "validation"]) {
+    static var validationFlow: Test {
+        Test("deck-is-checked-as-a-whole", tags: ["deck", "validation"]) {
             Step("the sample deck is valid and in its one order") {
                 let deck = try Fixture.deck()
                 try Expect.equal(Fixture.names(deck), ["Plan", "Form", "Build", "Filing", "Launch"], "Rank order")
@@ -48,8 +48,8 @@ extension ThreadsFlows {
         }
     }
 
-    static var derivedFlow: TestFlow {
-        TestFlow("status-blockers-urgency-focus", tags: ["deck", "derived"]) {
+    static var derivedFlow: Test {
+        Test("status-blockers-urgency-focus", tags: ["deck", "derived"]) {
             Step("status per thread: the first open card is now") {
                 let deck = try Fixture.deck()
                 let status = { (id: Deck.Card.Identifier) in deck.card(id).map(deck.status) }
@@ -103,8 +103,8 @@ extension ThreadsFlows {
         }
     }
 
-    static var moveFlow: TestFlow {
-        TestFlow("push-pull-carry", tags: ["deck", "order"]) {
+    static var moveFlow: Test {
+        Test("push-pull-carry", tags: ["deck", "order"]) {
             Step("a pull swaps with the open card before it and rewrites only the moved card") {
                 let outcome = try Fixture.outcome(try Fixture.deck(), [.moveCard(card: Fixture.build, direction: .up, scope: .deck)])
                 try Expect.equal(Fixture.names(outcome.deck), ["Plan", "Build", "Form", "Filing", "Launch"], "Build before Form")
@@ -150,8 +150,8 @@ extension ThreadsFlows {
         }
     }
 
-    static var itemFlow: TestFlow {
-        TestFlow("checklists", tags: ["deck", "items"]) {
+    static var itemFlow: Test {
+        Test("checklists", tags: ["deck", "items"]) {
             Step("only leaves are checked") {
                 try Expect.equal(Fixture.refusal(try Fixture.deck(), [.checkItem(item: Fixture.parts)]), .parent(Fixture.parts), "Parts has children")
             }
@@ -192,8 +192,8 @@ extension ThreadsFlows {
         }
     }
 
-    static var accessFlow: TestFlow {
-        TestFlow("who-may-change-what", tags: ["deck", "access"]) {
+    static var accessFlow: Test {
+        Test("who-may-change-what", tags: ["deck", "access"]) {
             Step("viewers and strangers change nothing") {
                 let deck = try Fixture.deck()
                 try Expect.equal(deck.access(for: Fixture.viewer), .viewer, "A viewer")
@@ -229,8 +229,8 @@ extension ThreadsFlows {
         }
     }
 
-    static var writeFlow: TestFlow {
-        TestFlow("write-sets", tags: ["deck", "writes"]) {
+    static var writeFlow: Test {
+        Test("write-sets", tags: ["deck", "writes"]) {
             Step("a new deck writes every row") {
                 let deck = try Fixture.deck()
                 let writes = Deck.WriteSet(from: nil, to: deck)
@@ -266,8 +266,8 @@ extension ThreadsFlows {
         }
     }
 
-    static var errorFlow: TestFlow {
-        TestFlow("errors-explain-themselves", tags: ["errors"]) {
+    static var errorFlow: Test {
+        Test("errors-explain-themselves", tags: ["errors"]) {
             Step("a refusal has a code, a reason and a disposition") {
                 guard let refusal = Fixture.refusal(try Fixture.deck(), [.moveCard(card: Fixture.plan, direction: .up, scope: .deck)]) else {
                     throw Expect.missing("refusal")
@@ -290,7 +290,7 @@ extension Expect {
     /// A value the step needs wasn't there.
     static func missing(
         _ what: String
-    ) -> TestFlowAssertionFailure {
-        TestFlowAssertionFailure(label: what, message: "missing", actual: "nil", expected: what)
+    ) -> TestAssertionFailure {
+        TestAssertionFailure(label: what, message: "missing", actual: "nil", expected: what)
     }
 }

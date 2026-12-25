@@ -4,8 +4,8 @@ import TestFlows
 import Threads
 
 extension ThreadsFlows {
-    static var rankFlow: TestFlow {
-        TestFlow("rank-between-and-sequence", tags: ["rank"]) {
+    static var rankFlow: Test {
+        Test("rank-between-and-sequence", tags: ["rank"]) {
             Step("the first rank is the middle digit") {
                 try Expect.equal(try Rank.between(nil, nil).raw, "V", "Middle of 0-9A-Za-z")
             }
@@ -48,8 +48,8 @@ extension ThreadsFlows {
         }
     }
 
-    static var valueFlow: TestFlow {
-        TestFlow("values-parse-at-the-edge", tags: ["values"]) {
+    static var valueFlow: Test {
+        Test("values-parse-at-the-edge", tags: ["values"]) {
             Step("a title is trimmed, never blank or too long") {
                 try Expect.equal(try Title("  Plan  ").raw, "Plan", "Trimmed")
                 try Expect.throwsError("Blank") { _ = try Title("   ") }

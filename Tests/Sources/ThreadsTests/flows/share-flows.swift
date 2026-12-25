@@ -3,8 +3,8 @@ import TestFlows
 import Threads
 
 extension ThreadsFlows {
-    static var shareFlow: TestFlow {
-        TestFlow("shares-and-assignees", tags: ["deck", "access", "shares"]) {
+    static var shareFlow: Test {
+        Test("shares-and-assignees", tags: ["deck", "access", "shares"]) {
             Step("a shared card is all they see, and all they edit") {
                 let deck = try Fixture.outcome(try Fixture.deck(), [.shareCard(card: Fixture.build, person: Fixture.stranger, role: .editor)]).deck
                 try Expect.equal(deck.visibility(for: Fixture.stranger), .shared(cards: [Fixture.build], items: []), "Only Build")
